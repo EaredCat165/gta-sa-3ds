@@ -3687,7 +3687,7 @@ void CRadar::PortGetMapRoadLinks(int32 *count, int32 *dropped)
 #endif
 
 void CRadar::PortRenderBottomMap(const CRect &rect, CVector2D origin, float range, bool rotateWithCamera,
-                                 float blipHalfSize)
+                                 float blipHalfSize, bool tilesOnly)
 {
     if (!FindPlayerPed())
         return;
@@ -3861,7 +3861,8 @@ void CRadar::PortRenderBottomMap(const CRect &rect, CVector2D origin, float rang
         }
     }
 
-    DrawBlips();
+    if (!tilesOnly)
+        DrawBlips();
     CSprite2d::RenderVertexBuffer();
     PortRenderClearBottomScissor();
 

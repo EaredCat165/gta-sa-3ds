@@ -375,7 +375,7 @@ public:
     static Int32 GetBlipDifferenceToPlayer(const CVector);
 #ifdef PLATFORM_3DS
     static void PortRenderBottomMap(const CRect &rect, CVector2D origin, float range, bool rotateWithCamera,
-                                    float blipHalfSize);
+                                    float blipHalfSize, bool tilesOnly = false);
     static void PortUpdateRadarTileStreaming();
     static void PortPinActiveRadarTiles(bool pin);
     static void PortEnsureActiveRadarTilesLoaded();

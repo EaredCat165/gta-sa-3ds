@@ -997,9 +997,30 @@ void DrawWeaponBlock(const PortBottomLayout &layout, CPlayerPed *ped)
     }
 }
 
+void DrawColumnWeapon(const PortBottomLayout &layout, CPlayerPed *ped)
+{
+    const PortBottomRect &r = layout.weaponIconRect;
+    const float cx = 0.5f * (float)(r.x0 + r.x1);
+    const eWeaponType weaponType = ped->GetWeapon()->GetWeaponType();
+    if (!DrawWeaponIconSprite(weaponType, (float)r.x0, (float)r.y0, (float)r.x1, (float)r.y1)) {
+        PrintAsciiFit(cx, 0.5f * (float)(r.y0 + r.y1) - 6.0f, 0.32f, 0.60f, FO_FONT_STYLE_STANDARD, FO_CENTRE, true, 0,
+                      COL_TEXT_PRIMARY, PortBottomWeaponTypeShortName((int)weaponType), 68.0f);
+    }
+    char ammoText[24];
+    FormatWeaponAmmoString(ped, ped->GetWeapon(), ammoText, sizeof(ammoText));
+    if (ammoText[0]) {
+        PrintAsciiFit(cx, (float)r.y1 + 1.0f, 0.32f, 0.60f, FO_FONT_STYLE_STANDARD, FO_CENTRE, true, 1, COL_OXYGEN,
+                      ammoText, 68.0f);
+    }
+}
+
 void DrawHudElements(const PortBottomLayout &layout, CPlayerPed *ped)
 {
-    DrawWeaponBlock(layout, ped);
+    const bool column = layout.view == PORT_BOTTOM_VIEW_GROVE_SPLIT;
+    if (column)
+        DrawColumnWeapon(layout, ped);
+    else
+        DrawWeaponBlock(layout, ped);
 
     float maxHealth = CWorld::Players[CWorld::PlayerInFocus].MaxHealth;
     if (maxHealth < 1.0f)
@@ -1007,7 +1028,17 @@ void DrawHudElements(const PortBottomLayout &layout, CPlayerPed *ped)
     float healthPct = ped->m_nHealth / maxHealth;
     bool flashLowHealth =
         (CHud::m_ItemToFlash == HUD_FLASH_HEALTH) || ((Int16)ped->m_nHealth < HUD_HEALTH_FLASH_LEVEL);
-    DrawStatusBar(layout.healthBar, healthPct, COL_HEALTH_NEG, flashLowHealth);
+    PortBottomRect healthRect = layout.healthBar;
+    if (column) {
+        // Right edge stays put; the bar grows to the left as maximum health is upgraded.
+        const float limit = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_MAX_HEALTH_LIMIT);
+        float grown = limit > 100.0f ? (maxHealth - 100.0f) / (limit - 100.0f) : 0.0f;
+        grown = grown < 0.0f ? 0.0f : (grown > 1.0f ? 1.0f : grown);
+        const int startWidth = layout.armourBar.x1 - layout.armourBar.x0;
+        const int fullWidth = healthRect.x1 - healthRect.x0;
+        healthRect.x0 = healthRect.x1 - (startWidth + (int)((float)(fullWidth - startWidth) * grown + 0.5f));
+    }
+    DrawStatusBar(healthRect, healthPct, COL_HEALTH_NEG, flashLowHealth);
 
     float maxArmour = (float)CWorld::Players[CWorld::PlayerInFocus].MaxArmour;
     if (maxArmour > 0.0f && ped->m_nArmour > 0.0f) {
@@ -1060,6 +1091,8 @@ void DrawHudElements(const PortBottomLayout &layout, CPlayerPed *ped)
         } else if (parole > starSlot && FLASH_EVERY_N_FRAME(4)) {
             starColor = COL_PAROLE;
         }
+        if (column && wanted <= 0 && parole <= 0)
+            break;
         const int rowY = layout.starY + i / layout.starsPerRow * layout.starRowStep;
         PrintAsciiFit((float)layout.starCenterX[i], (float)rowY, 0.36f, 0.70f, FO_FONT_STYLE_BANK, FO_CENTRE,
                       true, 1, starColor, starAscii, 20.0f);
@@ -1882,6 +1915,27 @@ void DrawFullMapView(const PortBottomLayout &layout, CPlayerPed *ped)
     DrawAircraftTelemetry(layout, telemetry);
 }
 
+// Map tiles continue under the translucent column, lined up with the interactive map.
+void DrawMapUnderColumn(const PortBottomLayout &layout)
+{
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float sinH = 0.0f;
+    float cosH = 1.0f;
+    GetLiveOrigin(&ox, &oy);
+    GetHeadingSinCos(g_uiState.rotateWithCamera, &sinH, &cosH);
+
+    const PortBottomRect &map = layout.mapViewport;
+    const float stripCenterX = 0.5f * (float)(map.x1 + PORT_BOTTOM_SCREEN_WIDTH);
+    float wx = 0.0f;
+    float wy = 0.0f;
+    PortBottomScreenToWorld(map, ox, oy, g_uiState.mapRange, sinH, cosH, stripCenterX,
+                            0.5f * (float)(map.y0 + map.y1), &wx, &wy);
+    CRect strip((float)map.x1, (float)map.y0, (float)PORT_BOTTOM_SCREEN_WIDTH, (float)map.y1);
+    // Both rects are limited by their height, so they share one map scale.
+    CRadar::PortRenderBottomMap(strip, CVector2D(wx, wy), g_uiState.mapRange, g_uiState.rotateWithCamera, 0.0f, true);
+}
+
 void DrawSplitOrPanoramaView(const PortBottomLayout &layout, CPlayerPed *ped)
 {
     const bool inInterior = IsPlayerInInterior(ped);
@@ -1897,13 +1951,27 @@ void DrawSplitOrPanoramaView(const PortBottomLayout &layout, CPlayerPed *ped)
     DrawMapViewport(layout, 5.0f);
     PortBottomSetMapOverlayClearance(0, NULL);
 
-    DrawSolidRect(0, 28, PORT_BOTTOM_SCREEN_WIDTH, 29, COL_TRACK_DIVIDER);
     if (layout.view == PORT_BOTTOM_VIEW_GROVE_SPLIT) {
-        DrawSolidRect(192, 28, 193, 208, COL_TRACK_DIVIDER);
-    } else {
-        DrawSolidRect(layout.mapViewport.x0 - 1, 28, layout.mapViewport.x0, 208, COL_TRACK_DIVIDER);
-        DrawSolidRect(layout.mapViewport.x1, 28, layout.mapViewport.x1 + 1, 208, COL_TRACK_DIVIDER);
+        DrawMapUnderColumn(layout);
+        const int x = layout.mapViewport.x1;
+        DrawSolidRect(x, 0, PORT_BOTTOM_SCREEN_WIDTH, PORT_BOTTOM_SCREEN_HEIGHT, COL_MAP_SCRIM_BG);
+        DrawSolidRect(x, 0, x + 1, PORT_BOTTOM_SCREEN_HEIGHT, COL_GOLD);
+        DrawInteriorBadge(layout, inInterior);
+        DrawAircraftTelemetry(layout, telemetry);
+        DrawDiagButton(layout, true);
+        DrawHudElements(layout, ped);
+        PortBottomRect center;
+        if (!g_uiState.followPlayer && PortBottomFindButtonRect(layout, PORT_BOTTOM_HIT_CENTER, &center)) {
+            DrawBorderedRect(center.x0 + 4, center.y0 + 4, center.x1 - 4, center.y1 - 4, COL_MAP_SCRIM_BG, COL_GOLD);
+            PrintPickerAscii((center.x0 + center.x1) / 2, center.y0 + 8, PORT_PICKER_FONT_PILL_SX,
+                             PORT_PICKER_FONT_PILL_SY, FO_CENTRE, COL_GOLD, "GPS", center.x1 - center.x0 - 12);
+        }
+        return;
     }
+
+    DrawSolidRect(0, 28, PORT_BOTTOM_SCREEN_WIDTH, 29, COL_TRACK_DIVIDER);
+    DrawSolidRect(layout.mapViewport.x0 - 1, 28, layout.mapViewport.x0, 208, COL_TRACK_DIVIDER);
+    DrawSolidRect(layout.mapViewport.x1, 28, layout.mapViewport.x1 + 1, 208, COL_TRACK_DIVIDER);
     DrawSolidRect(0, 208, PORT_BOTTOM_SCREEN_WIDTH, 209, COL_TRACK_DIVIDER);
     DrawSolidRect(192, 209, 193, PORT_BOTTOM_SCREEN_HEIGHT, COL_TRACK_DIVIDER);
 

@@ -433,24 +433,30 @@ void PortBottomGetLayout(PortBottomUiView view, bool diagCompiled, bool waypoint
     }
 
     if (view == PORT_BOTTOM_VIEW_GROVE_SPLIT) {
+        // Full-height map with a translucent stats column on the right.
         outLayout->hasMap = true;
         outLayout->hasHud = true;
-        PopulateHeaderAndDiag(outLayout, diagCompiled);
-        outLayout->mapViewport = MakeRect(6, 28, 186, 208);
+        outLayout->mapViewport = MakeRect(0, 0, 234, PORT_BOTTOM_SCREEN_HEIGHT);
+        if (diagCompiled)
+            AddButton(outLayout, PORT_BOTTOM_HIT_DIAG, 0, 0, 56, 28, true, true);
+        AddButton(outLayout, PORT_BOTTOM_HIT_CENTER, 0, 212, 56, PORT_BOTTOM_SCREEN_HEIGHT, true, true);
+        AddButton(outLayout, PORT_BOTTOM_HIT_WEAPON_ICON, 244, 4, 312, 80, false, true);
+        if (radioTunable)
+            AddButton(outLayout, PORT_BOTTOM_HIT_RADIO_CARD, 236, 84, 320, 112, false, true);
+        AddButton(outLayout, PORT_BOTTOM_HIT_FULL_TOGGLE, 236, 112, 320, 140, false, true);
 
-        PopulateWeaponSlot(outLayout, 200);
-        outLayout->healthBar = MakeRect(204, 96, 312, 108);
-        outLayout->armourBar = MakeRect(204, 112, 312, 124);
-        outLayout->oxygenBar = MakeRect(204, 128, 312, 140);
-        outLayout->clockRect = MakeRect(204, 145, 312, 160);
-        outLayout->cashRect = MakeRect(204, 165, 312, 180);
+        outLayout->weaponIconRect = MakeRect(250, 8, 306, 64);
+        outLayout->clockRect = MakeRect(238, 90, 316, 108);
+        outLayout->cashRect = MakeRect(238, 118, 316, 133);
+        // healthBar is the longest the health bar gets; armour and breath keep a fixed width.
+        outLayout->healthBar = MakeRect(240, 148, 312, 160);
+        outLayout->armourBar = MakeRect(264, 172, 312, 184);
+        outLayout->oxygenBar = MakeRect(264, 196, 312, 208);
 
-        const int stars[PORT_BOTTOM_WANTED_STARS] = {210, 229, 248, 267, 286, 305};
+        const int stars[PORT_BOTTOM_WANTED_STARS] = {244, 257, 270, 283, 296, 309};
         for (int i = 0; i < PORT_BOTTOM_WANTED_STARS; i++)
             outLayout->starCenterX[i] = stars[i];
-        outLayout->starY = 188;
-
-        PopulateSplitFooter(outLayout, radioTunable, 200, 260, 104);
+        outLayout->starY = 218;
         return;
     }
 
