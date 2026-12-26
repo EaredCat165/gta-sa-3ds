@@ -1119,7 +1119,6 @@ void PortBottomGetMapBezelMetrics(PortBottomUiView view, float *outInsetPx, floa
         inset = 6.0f;
         radius = 11.0f;
         break;
-    case PORT_BOTTOM_VIEW_GROVE_SPLIT:
     case PORT_BOTTOM_VIEW_PANORAMA:
     case PORT_BOTTOM_VIEW_TOUCH_STICKS:
         inset = 5.0f;
